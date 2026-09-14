@@ -96,7 +96,7 @@ export default function GamePage({ socketRef, socketId, status: socketStatus }) 
   const [selectedHubLeaderboard, setSelectedHubLeaderboard] = useState("mini-nitro-race");
 
   // Normalize current target game slug
-  const targetSlug =
+  const rawTargetSlug =
     gameId ||
     (location.pathname.startsWith("/game/")
       ? location.pathname.replace("/game/", "")
@@ -106,11 +106,21 @@ export default function GamePage({ socketRef, socketId, status: socketStatus }) 
       ? "last-runner"
       : location.pathname === "/coin-rush"
       ? "coin-rush"
-      : location.pathname === "/mini-nitro-race"
-      ? "mini-nitro-race"
-      : location.pathname === "/nitro-race"
+      : location.pathname === "/mini-nitro-race" || location.pathname === "/nitro-race"
       ? "mini-nitro-race"
       : null);
+
+  const cleanSlug = rawTargetSlug
+    ? decodeURIComponent(rawTargetSlug).trim().toLowerCase().replace(/\s+/g, "-")
+    : null;
+
+  const targetSlug =
+    cleanSlug === "mini-nitro-race" ||
+    cleanSlug === "nitro-race" ||
+    cleanSlug === "nitro" ||
+    cleanSlug === "mini-nitro"
+      ? "mini-nitro-race"
+      : cleanSlug;
 
   const isGameRoute = Boolean(targetSlug && targetSlug !== "list");
 

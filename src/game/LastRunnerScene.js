@@ -236,10 +236,17 @@ export default class LastRunnerScene extends Phaser.Scene {
 
     // Initial countdown & track
     this.onCountdown = (data) => {
-      if (data.track && Array.isArray(data.track)) {
-        if (this.obstacleSprites.size === 0) {
-          this.spawnTrackElements(data.track);
+      if (data.track && Array.isArray(data.track) && data.track.length > 0) {
+        // Clear previous obstacles and items on rematch
+        for (const [, obs] of this.obstacleSprites) {
+          if (obs) obs.destroy();
         }
+        this.obstacleSprites.clear();
+        for (const [, itm] of this.itemSprites) {
+          if (itm) itm.destroy();
+        }
+        this.itemSprites.clear();
+        this.spawnTrackElements(data.track);
       }
       if (data.players && Array.isArray(data.players) && data.players.length > 0) {
         this.updatePlayerEntities(data.players);
@@ -766,4 +773,22 @@ export default class LastRunnerScene extends Phaser.Scene {
       }
     }
   }
+
+  shutdown() {
+    this.removeSocketEvents();
+    this.isPaused = true;
+    for (const [, obs] of this.obstacleSprites) {
+      if (obs) obs.destroy();
+    }
+    this.obstacleSprites.clear();
+    for (const [, itm] of this.itemSprites) {
+      if (itm) itm.destroy();
+    }
+    this.itemSprites.clear();
+    for (const [, p] of this.playerSprites) {
+      if (p && p.container) p.container.destroy();
+    }
+    this.playerSprites.clear();
+  }
 }
+

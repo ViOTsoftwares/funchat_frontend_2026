@@ -75,16 +75,25 @@ export default class NitroRaceScene extends Phaser.Scene {
     this.raceActive = false;
   }
 
-  init(data) {
-    this.socket = data.socket;
-    this.roomId = data.roomId;
-    this.localPlayerId = data.socket?.id;
-    this.trackConfig = TRACKS[data.trackId] || TRACKS.city_rush;
-    this.carConfig = CAR_ARCHETYPES[data.selectedCar] || CAR_ARCHETYPES.speedster;
-    this.customization = data.customization || {};
-    this.upgrades = data.upgrades || {};
-    this.isRanked = Boolean(data.isRanked);
-    this.onHudUpdate = data.onHudUpdate || (() => {});
+  init(data = {}) {
+    this.socket = data?.socket || null;
+    this.roomId = data?.roomId || null;
+    this.localPlayerId = data?.socket?.id || "local_player";
+    this.trackConfig = (data?.trackId && TRACKS[data.trackId]) ? TRACKS[data.trackId] : TRACKS.city_rush;
+    this.carConfig = (data?.selectedCar && CAR_ARCHETYPES[data.selectedCar]) ? CAR_ARCHETYPES[data.selectedCar] : CAR_ARCHETYPES.speedster;
+    this.customization = data?.customization || {};
+    this.upgrades = data?.upgrades || {};
+    this.isRanked = Boolean(data?.isRanked);
+    this.isSolo = Boolean(data?.isSolo);
+    this.onHudUpdate = data?.onHudUpdate || (() => {});
+
+    // Set player initial position to track startFinish or grid
+    const track = this.trackConfig;
+    if (track && track.startFinish) {
+      this.playerState.x = track.startFinish.x;
+      this.playerState.y = track.startFinish.y;
+      this.playerState.angle = track.startFinish.angle || 0;
+    }
 
     // Calculate effective stats
     this.effectiveStats = getCarEffectiveStats(this.carConfig.id, this.upgrades, this.isRanked);
@@ -99,12 +108,13 @@ export default class NitroRaceScene extends Phaser.Scene {
       this.game.events.off("focus");
     }
 
-    const track = this.trackConfig;
+    const track = this.trackConfig || TRACKS.city_rush;
     const width = track.canvasWidth || 2600;
     const height = track.canvasHeight || 1800;
 
-    // Set world physics and camera bounds
+    // Set world physics, background and camera bounds
     this.cameras.main.setBounds(0, 0, width, height);
+    this.cameras.main.setBackgroundColor("#090d16");
 
     // 2. Render Track Background & Circuit
     this.renderTrack(track, width, height);
@@ -426,13 +436,17 @@ export default class NitroRaceScene extends Phaser.Scene {
   // ── Particle Effects ──
   createParticleEffects() {
     // Tire Smoke Particles
-    const smokeCanvas = this.textures.createCanvas("smoke_particle", 12, 12);
-    const sctx = smokeCanvas.getContext();
-    sctx.fillStyle = "rgba(200, 200, 210, 0.7)";
-    sctx.beginPath();
-    sctx.arc(6, 6, 6, 0, Math.PI * 2);
-    sctx.fill();
-    smokeCanvas.refresh();
+    if (!this.textures.exists("smoke_particle")) {
+      const smokeCanvas = this.textures.createCanvas("smoke_particle", 12, 12);
+      if (smokeCanvas) {
+        const sctx = smokeCanvas.getContext();
+        sctx.fillStyle = "rgba(200, 200, 210, 0.7)";
+        sctx.beginPath();
+        sctx.arc(6, 6, 6, 0, Math.PI * 2);
+        sctx.fill();
+        smokeCanvas.refresh();
+      }
+    }
 
     this.smokeEmitter = this.add.particles(0, 0, "smoke_particle", {
       lifespan: 350,

@@ -131,6 +131,8 @@ export default function NitroRacePage({ socketRef, socketId, status: socketStatu
   const gameContainerRef = useRef(null);
   const phaserGameRef = useRef(null);
   const sceneInstanceRef = useRef(null);
+  const currentRoomIdRef = useRef("");
+  const currentTrackIdRef = useRef("city_rush");
 
   // Profile Username
   const myName =
@@ -140,7 +142,7 @@ export default function NitroRacePage({ socketRef, socketId, status: socketStatu
 
   // Prevent browser scrolling and gestures while playing
   useEffect(() => {
-    if (viewState === "RACING" || viewState === "COUNTDOWN") {
+    if (viewState === "RACING" || viewState === "COUNTDOWN" || viewState === "SOLO") {
       document.body.classList.add("nitro-race-active");
       const preventTouchMove = (e) => {
         if (e.touches && e.touches.length > 1) e.preventDefault();
@@ -169,19 +171,22 @@ export default function NitroRacePage({ socketRef, socketId, status: socketStatu
   const startPhaserGame = useCallback(
     (targetRoomId, trackId) => {
       destroyPhaserGame();
-      if (!gameContainerRef.current) return;
+      const container = gameContainerRef.current;
+      if (!container) return;
+
+      const containerWidth = container.clientWidth || window.innerWidth || 1200;
+      const containerHeight = container.clientHeight || 700;
 
       const config = {
         type: Phaser.AUTO,
-        parent: gameContainerRef.current,
-        width: "100%",
-        height: "100%",
+        parent: container,
+        width: containerWidth,
+        height: containerHeight,
         scale: {
           mode: Phaser.Scale.RESIZE,
           autoCenter: Phaser.Scale.CENTER_BOTH,
         },
         backgroundColor: "#090d16",
-        fps: { target: 60, min: 30, smoothStep: true },
         physics: {
           default: "arcade",
           arcade: { gravity: { y: 0 }, debug: false },
@@ -192,25 +197,49 @@ export default function NitroRacePage({ socketRef, socketId, status: socketStatu
       const game = new Phaser.Game(config);
       phaserGameRef.current = game;
 
-      game.events.once("ready", () => {
-        const scene = game.scene.getScene("NitroRaceScene");
-        sceneInstanceRef.current = scene;
-        scene.scene.start("NitroRaceScene", {
-          socket: socketRef?.current,
-          roomId: targetRoomId,
-          trackId: trackId || selectedTrackId,
-          selectedCar: playerProfile.selectedCar,
-          customization: playerProfile.customization,
-          upgrades: playerProfile.upgrades,
-          isRanked: isRankedMode,
-          onHudUpdate: (data) => {
-            setHudData((prev) => ({ ...prev, ...data }));
-          },
-        });
+      const resolvedTrack = trackId || currentTrackIdRef.current || selectedTrackId;
+      const isSoloGame = targetRoomId === "solo_practice" || viewState === "SOLO";
+
+      game.scene.start("NitroRaceScene", {
+        socket: socketRef?.current,
+        roomId: targetRoomId,
+        trackId: resolvedTrack,
+        selectedCar: playerProfile.selectedCar,
+        customization: playerProfile.customization,
+        upgrades: playerProfile.upgrades,
+        isRanked: isRankedMode,
+        isSolo: isSoloGame,
+        onHudUpdate: (data) => {
+          setHudData((prev) => ({ ...prev, ...data }));
+        },
       });
+
+      // Save scene instance ref
+      setTimeout(() => {
+        if (game?.scene) {
+          sceneInstanceRef.current = game.scene.getScene("NitroRaceScene");
+        }
+      }, 50);
     },
-    [destroyPhaserGame, socketRef, selectedTrackId, playerProfile, isRankedMode]
+    [destroyPhaserGame, socketRef, selectedTrackId, playerProfile, isRankedMode, viewState]
   );
+
+  // ── Mount Phaser canvas whenever entering COUNTDOWN, RACING, or SOLO ──
+  useEffect(() => {
+    if (viewState === "COUNTDOWN" || viewState === "RACING" || viewState === "SOLO") {
+      if (!phaserGameRef.current) {
+        const timer = setTimeout(() => {
+          if (!phaserGameRef.current && gameContainerRef.current) {
+            startPhaserGame(
+              currentRoomIdRef.current || "solo_practice",
+              currentTrackIdRef.current || selectedTrackId
+            );
+          }
+        }, 50);
+        return () => clearTimeout(timer);
+      }
+    }
+  }, [viewState, startPhaserGame, selectedTrackId]);
 
   // ── Sockets Listeners ──
   useEffect(() => {
@@ -219,7 +248,11 @@ export default function NitroRacePage({ socketRef, socketId, status: socketStatu
 
     const onRoomState = (state) => {
       setRoomState(state);
-      if (state.trackId) setSelectedTrackId(state.trackId);
+      if (state.roomId) currentRoomIdRef.current = state.roomId;
+      if (state.trackId) {
+        setSelectedTrackId(state.trackId);
+        currentTrackIdRef.current = state.trackId;
+      }
       if (state.status === "LOBBY") {
         setViewState("PRIVATE_ROOM");
       }
@@ -240,8 +273,9 @@ export default function NitroRacePage({ socketRef, socketId, status: socketStatu
 
     const onMatchFound = ({ roomId, trackId }) => {
       toastMessage("Match Found! Starting engines...", "success");
+      currentRoomIdRef.current = roomId;
+      currentTrackIdRef.current = trackId;
       setViewState("COUNTDOWN");
-      startPhaserGame(roomId, trackId);
     };
 
     const onCountdown = ({ countdown }) => {
@@ -251,7 +285,8 @@ export default function NitroRacePage({ socketRef, socketId, status: socketStatu
       }
     };
 
-    const onRaceStarted = () => {
+    const onRaceStarted = (data) => {
+      if (data?.trackId) currentTrackIdRef.current = data.trackId;
       setViewState("RACING");
       setCountdownVal(null);
     };
@@ -392,6 +427,13 @@ export default function NitroRacePage({ socketRef, socketId, status: socketStatu
       toastMessage("Room code copied to clipboard!", "success");
       setTimeout(() => setCopiedCode(false), 2000);
     }
+  };
+
+  const handleStartSoloPractice = () => {
+    currentRoomIdRef.current = "solo_practice";
+    currentTrackIdRef.current = selectedTrackId;
+    setViewState("SOLO");
+    setCountdownVal(null);
   };
 
   // Mobile Controls forwarders
@@ -751,6 +793,29 @@ export default function NitroRacePage({ socketRef, socketId, status: socketStatu
                         Join with Code
                       </Button>
                     </Stack>
+
+                    <Button
+                      variant="outlined"
+                      fullWidth
+                      startIcon={<SpeedIcon />}
+                      onClick={handleStartSoloPractice}
+                      sx={{
+                        mt: 2,
+                        borderRadius: "14px",
+                        py: 1.3,
+                        fontWeight: 800,
+                        textTransform: "none",
+                        color: "#facc15",
+                        borderColor: "rgba(250, 204, 21, 0.5)",
+                        background: "rgba(250, 204, 21, 0.05)",
+                        "&:hover": {
+                          borderColor: "#facc15",
+                          background: "rgba(250, 204, 21, 0.12)",
+                        },
+                      }}
+                    >
+                      🏎️ Solo Practice Drive (Instant Test Any Track)
+                    </Button>
                   </Paper>
                 </Paper>
               </Grid>
@@ -1429,10 +1494,33 @@ export default function NitroRacePage({ socketRef, socketId, status: socketStatu
       {/* ═══════════════════════════════════════════════════════════════
           ACTIVE RACE VIEW WITH PHASER CANVAS & IN-GAME HUD
       ═══════════════════════════════════════════════════════════════ */}
-      {(viewState === "RACING" || viewState === "COUNTDOWN") && (
-        <Box sx={{ position: "relative", width: "100%", height: { xs: "75vh", sm: "82vh" }, borderRadius: "24px", overflow: "hidden", border: "1px solid rgba(56, 189, 248, 0.4)" }}>
+      {(viewState === "RACING" || viewState === "COUNTDOWN" || viewState === "SOLO") && (
+        <Box
+          sx={{
+            position: "relative",
+            width: "100%",
+            height: { xs: "75vh", sm: "82vh" },
+            borderRadius: "24px",
+            overflow: "hidden",
+            background: "#090d16",
+            border: "1px solid rgba(56, 189, 248, 0.4)",
+            boxShadow: "0 20px 60px rgba(0, 0, 0, 0.8), 0 0 30px rgba(56, 189, 248, 0.2)",
+          }}
+        >
           {/* Phaser Canvas Mount */}
-          <Box ref={gameContainerRef} sx={{ width: "100%", height: "100%" }} />
+          <Box
+            ref={gameContainerRef}
+            sx={{
+              width: "100%",
+              height: "100%",
+              background: "#090d16",
+              "& canvas": {
+                width: "100% !important",
+                height: "100% !important",
+                display: "block",
+              },
+            }}
+          />
 
           {/* 3..2..1 Countdown Overlay */}
           {countdownVal !== null && (
@@ -1478,28 +1566,50 @@ export default function NitroRacePage({ socketRef, socketId, status: socketStatu
               pointerEvents: "none",
             }}
           >
-            {/* Position Rank Badge */}
-            <Paper
-              elevation={0}
-              sx={{
-                px: 2,
-                py: 0.8,
-                borderRadius: "14px",
-                background: "rgba(15, 23, 42, 0.85)",
-                border: "1px solid rgba(56, 189, 248, 0.4)",
-                backdropFilter: "blur(10px)",
-                display: "flex",
-                alignItems: "center",
-                gap: 1,
-              }}
-            >
-              <Typography sx={{ fontSize: "18px" }}>
-                {hudData.rank === 1 ? "🥇" : hudData.rank === 2 ? "🥈" : hudData.rank === 3 ? "🥉" : "🏎️"}
-              </Typography>
-              <Typography sx={{ fontWeight: 900, color: "#fff", fontSize: "16px" }}>
-                POS {hudData.rank}
-              </Typography>
-            </Paper>
+            {/* Left side: Position Rank & Exit Button */}
+            <Stack direction="row" spacing={1.5} alignItems="center">
+              <Paper
+                elevation={0}
+                sx={{
+                  px: 2,
+                  py: 0.8,
+                  borderRadius: "14px",
+                  background: "rgba(15, 23, 42, 0.85)",
+                  border: "1px solid rgba(56, 189, 248, 0.4)",
+                  backdropFilter: "blur(10px)",
+                  display: "flex",
+                  alignItems: "center",
+                  gap: 1,
+                }}
+              >
+                <Typography sx={{ fontSize: "18px" }}>
+                  {hudData.rank === 1 ? "🥇" : hudData.rank === 2 ? "🥈" : hudData.rank === 3 ? "🥉" : "🏎️"}
+                </Typography>
+                <Typography sx={{ fontWeight: 900, color: "#fff", fontSize: "16px" }}>
+                  {viewState === "SOLO" ? "TEST DRIVE" : `POS ${hudData.rank}`}
+                </Typography>
+              </Paper>
+
+              <Paper
+                elevation={0}
+                onClick={handleLeaveRoom}
+                sx={{
+                  px: 1.5,
+                  py: 0.8,
+                  borderRadius: "14px",
+                  background: "rgba(239, 68, 68, 0.8)",
+                  border: "1px solid rgba(239, 68, 68, 0.4)",
+                  backdropFilter: "blur(10px)",
+                  cursor: "pointer",
+                  pointerEvents: "auto",
+                  "&:hover": { background: "rgba(239, 68, 68, 1)" },
+                }}
+              >
+                <Typography sx={{ fontWeight: 800, color: "#fff", fontSize: "12px" }}>
+                  ✕ Exit
+                </Typography>
+              </Paper>
+            </Stack>
 
             {/* Lap Counter */}
             <Paper

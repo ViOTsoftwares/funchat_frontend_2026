@@ -55,6 +55,7 @@ export default function LastRunnerPage({ socketRef, socketId, status: socketStat
   // Player & Opponent State
   const [myRole, setMyRole] = useState("p1"); // "p1" or "p2"
   const [opponent, setOpponent] = useState(null); // { id, name }
+  const [opponentLeft, setOpponentLeft] = useState(false);
   const [countdownVal, setCountdownVal] = useState(null);
 
   // In-Game Live HUD Stats
@@ -177,6 +178,9 @@ export default function LastRunnerPage({ socketRef, socketId, status: socketStat
       setRoomId(rId);
       setMyRole(role);
       setOpponent(opp);
+      setOpponentLeft(false);
+      setGameResult(null);
+      destroyPhaserGame();
       if (track && Array.isArray(track) && track.length > 0) {
         trackRef.current = track;
       }
@@ -196,7 +200,12 @@ export default function LastRunnerPage({ socketRef, socketId, status: socketStat
         initialPlayersRef.current = players;
       }
       setCountdownVal(count);
-      if (count === 0) {
+
+      // On rematch countdown: dismiss game result overlay so game is visible!
+      setGameResult(null);
+      if (count > 0) {
+        setViewState("COUNTDOWN");
+      } else {
         setViewState("PLAYING");
       }
     });
@@ -252,12 +261,19 @@ export default function LastRunnerPage({ socketRef, socketId, status: socketStat
 
       setViewState("RESULT");
       setRematchVotes(0);
+      destroyPhaserGame(); // Immediately destroy Phaser canvas so next match starts fresh!
     });
 
     // Rematch vote
     socket.on("lastRunner_rematchVote", ({ votesCount }) => {
       setRematchVotes(votesCount);
       toastMessage(`Player requested rematch (${votesCount}/2 ready)`, "info");
+    });
+
+    // Opponent Left
+    socket.on("lastRunner_opponentLeft", ({ message }) => {
+      setOpponentLeft(true);
+      toastMessage(message || "Opponent has left the game.", "warning");
     });
 
     // Join error
@@ -273,6 +289,7 @@ export default function LastRunnerPage({ socketRef, socketId, status: socketStat
       socket.off("lastRunner_gameState");
       socket.off("lastRunner_gameEnded");
       socket.off("lastRunner_rematchVote");
+      socket.off("lastRunner_opponentLeft");
       socket.off("lastRunner_joinError");
       // Clean up server queues and room if navigating away
       socket.emit("lastRunner_leaveMatchmaking");
@@ -297,6 +314,10 @@ export default function LastRunnerPage({ socketRef, socketId, status: socketStat
 
   // ── Action: Random Play ──
   const handleRandomPlay = () => {
+    destroyPhaserGame();
+    setGameResult(null);
+    setOpponentLeft(false);
+    setRematchVotes(0);
     const socket = socketRef?.current;
     if (!socket) {
       toastMessage("Connecting to server...", "warning");
@@ -321,6 +342,10 @@ export default function LastRunnerPage({ socketRef, socketId, status: socketStat
 
   // ── Action: Create Game with Code ──
   const handleCreateGame = () => {
+    destroyPhaserGame();
+    setGameResult(null);
+    setOpponentLeft(false);
+    setRematchVotes(0);
     const socket = socketRef?.current;
     if (!socket) {
       toastMessage("Connecting to server...", "warning");
@@ -337,6 +362,10 @@ export default function LastRunnerPage({ socketRef, socketId, status: socketStat
     e.preventDefault();
     const socket = socketRef?.current;
     if (!joinCodeInput.trim() || !socket) return;
+    destroyPhaserGame();
+    setGameResult(null);
+    setOpponentLeft(false);
+    setRematchVotes(0);
     if (!socket.connected) {
       socket.connect();
     }
@@ -361,9 +390,31 @@ export default function LastRunnerPage({ socketRef, socketId, status: socketStat
 
   // ── Action: Play Again Rematch ──
   const handlePlayAgain = () => {
+    if (opponentLeft) {
+      handleFindNewMatch();
+      return;
+    }
     if (!socketRef.current) return;
+    destroyPhaserGame();
     socketRef.current.emit("lastRunner_playAgain");
     toastMessage("Rematch requested! Waiting for opponent...", "info");
+  };
+
+  // ── Action: Find New Match ──
+  const handleFindNewMatch = () => {
+    destroyPhaserGame();
+    setGameResult(null);
+    setOpponent(null);
+    setOpponentLeft(false);
+    setRematchVotes(0);
+    const socket = socketRef?.current;
+    if (socket) {
+      socket.emit("lastRunner_leaveGame");
+      socket.emit("lastRunner_joinMatchmaking", { name: myName });
+    }
+    setViewState("QUEUE");
+    setQueueSize(1);
+    toastMessage("Searching for a new opponent...", "info");
   };
 
   // ── Action: Leave Game to Lobby ──
@@ -374,6 +425,9 @@ export default function LastRunnerPage({ socketRef, socketId, status: socketStat
     destroyPhaserGame();
     setViewState("LOBBY");
     setGameResult(null);
+    setOpponent(null);
+    setOpponentLeft(false);
+    setRematchVotes(0);
     setRoomId("");
     setRoomCode("");
   };
@@ -1098,24 +1152,61 @@ export default function LastRunnerPage({ socketRef, socketId, status: socketStat
             </div>
           </Box>
 
+          {/* Opponent Left Notice */}
+          {opponentLeft && (
+            <Box sx={{ mb: 3 }}>
+              <Chip
+                label="⚡ Opponent left the room. Click 'Find New Match' to play someone else!"
+                sx={{
+                  background: "rgba(245, 158, 11, 0.18)",
+                  border: "1px solid #f59e0b",
+                  color: "#fde047",
+                  fontWeight: 800,
+                  py: 0.5,
+                  fontSize: "13px",
+                }}
+              />
+            </Box>
+          )}
+
           {/* Action Buttons */}
           <Stack direction={{ xs: "column", sm: "row" }} spacing={2} justifyContent="center">
+            {!opponentLeft && (
+              <Button
+                variant="contained"
+                size="large"
+                startIcon={<ReplayIcon />}
+                onClick={handlePlayAgain}
+                sx={{
+                  borderRadius: "16px",
+                  fontWeight: 900,
+                  px: 3,
+                  py: 1.4,
+                  textTransform: "none",
+                  background: "linear-gradient(135deg, #10b981, #059669)",
+                  boxShadow: "0 10px 25px rgba(16, 185, 129, 0.35)",
+                }}
+              >
+                🔄 Rematch {rematchVotes > 0 && `(${rematchVotes}/2)`}
+              </Button>
+            )}
+
             <Button
               variant="contained"
               size="large"
-              startIcon={<ReplayIcon />}
-              onClick={handlePlayAgain}
+              startIcon={<ShuffleIcon />}
+              onClick={handleFindNewMatch}
               sx={{
                 borderRadius: "16px",
                 fontWeight: 900,
-                px: 4,
+                px: 3,
                 py: 1.4,
                 textTransform: "none",
-                background: "linear-gradient(135deg, #10b981, #059669)",
-                boxShadow: "0 10px 25px rgba(16, 185, 129, 0.35)",
+                background: "linear-gradient(135deg, #6366f1, #4f46e5)",
+                boxShadow: "0 10px 25px rgba(99, 102, 241, 0.35)",
               }}
             >
-              🔄 Play Again {rematchVotes > 0 && `(${rematchVotes}/2)`}
+              🎲 Find New Match
             </Button>
 
             <Button
