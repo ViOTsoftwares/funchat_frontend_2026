@@ -35,6 +35,7 @@ export default class LastRunnerScene extends Phaser.Scene {
     this.localPlayerId = data.localPlayerId;
     this.roomId = data.roomId;
     this.initialTrack = data.initialTrack || [];
+    this.initialPlayers = data.initialPlayers || [];
     this.onGameOver = data.onGameOver || (() => {});
     this.onItemCollected = data.onItemCollected || (() => {});
   }
@@ -66,6 +67,11 @@ export default class LastRunnerScene extends Phaser.Scene {
     // 6. Spawn initial track if passed from lobby
     if (this.initialTrack && Array.isArray(this.initialTrack) && this.initialTrack.length > 0) {
       this.spawnTrackElements(this.initialTrack);
+    }
+
+    // 7. Spawn initial players at starting lines if passed
+    if (this.initialPlayers && Array.isArray(this.initialPlayers) && this.initialPlayers.length > 0) {
+      this.updatePlayerEntities(this.initialPlayers);
     }
 
     // Cleanup listeners when scene shuts down or is destroyed
@@ -234,6 +240,9 @@ export default class LastRunnerScene extends Phaser.Scene {
         if (this.obstacleSprites.size === 0) {
           this.spawnTrackElements(data.track);
         }
+      }
+      if (data.players && Array.isArray(data.players) && data.players.length > 0) {
+        this.updatePlayerEntities(data.players);
       }
     };
 

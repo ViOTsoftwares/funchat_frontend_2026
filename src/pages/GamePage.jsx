@@ -2,6 +2,7 @@ import { useState, useEffect, useCallback } from "react";
 import { useNavigate, useLocation, useParams } from "react-router-dom";
 import CoinRushPage from "./CoinRushPage.jsx";
 import LastRunnerPage from "./LastRunnerPage.jsx";
+import NitroRacePage from "./NitroRacePage.jsx";
 import { GetPublicGamesApi, GetPublicGameBySlugApi } from "../Api.js";
 
 import {
@@ -27,9 +28,27 @@ import RocketLaunchIcon from "@mui/icons-material/RocketLaunch";
 import ArrowBackIcon from "@mui/icons-material/ArrowBack";
 import DirectionsRunIcon from "@mui/icons-material/DirectionsRun";
 import MonetizationOnIcon from "@mui/icons-material/MonetizationOn";
+import SportsMotorsportsIcon from "@mui/icons-material/SportsMotorsports";
 import LeaderboardWidget from "../components/LeaderboardWidget.jsx";
 
 const FALLBACK_GAMES = [
+  {
+    slug: "mini-nitro-race",
+    title: "Mini Nitro Race",
+    subtitle: "Real-time Multiplayer Arcade Racing Arena",
+    description:
+      "Race 2–8 players in fast-paced circuit showdowns! Master drifting, launch explosive nitro boosts, grab power-ups (⚡ Turbo, 🛡️ Shield, 🧲 Magnet), unlock epic cars, and rule the global leaderboards!",
+    status: "active",
+    players: "2–8 Players",
+    duration: "3 Laps",
+    badge: "🟢 LIVE NOW",
+    color: "linear-gradient(135deg, #0284c7, #38bdf8)",
+    icon: "SportsMotorsports",
+    maintenanceNotice:
+      "Mini Nitro Race is undergoing scheduled server performance upgrades. We'll be back on track shortly!",
+    comingSoonNotice:
+      "Mini Nitro Race V3 is coming soon with high-octane multiplayer circuits and garage upgrades!",
+  },
   {
     slug: "last-runner",
     title: "Last Runner",
@@ -74,7 +93,7 @@ export default function GamePage({ socketRef, socketId, status: socketStatus }) 
   const [games, setGames] = useState(FALLBACK_GAMES);
   const [activeGameData, setActiveGameData] = useState(null);
   const [loadingGameStatus, setLoadingGameStatus] = useState(false);
-  const [selectedHubLeaderboard, setSelectedHubLeaderboard] = useState("coin-rush");
+  const [selectedHubLeaderboard, setSelectedHubLeaderboard] = useState("mini-nitro-race");
 
   // Normalize current target game slug
   const targetSlug =
@@ -87,6 +106,10 @@ export default function GamePage({ socketRef, socketId, status: socketStatus }) 
       ? "last-runner"
       : location.pathname === "/coin-rush"
       ? "coin-rush"
+      : location.pathname === "/mini-nitro-race"
+      ? "mini-nitro-race"
+      : location.pathname === "/nitro-race"
+      ? "mini-nitro-race"
       : null);
 
   const isGameRoute = Boolean(targetSlug && targetSlug !== "list");
@@ -182,6 +205,7 @@ export default function GamePage({ socketRef, socketId, status: socketStatus }) 
     if (iconName === "EmojiEvents") return EmojiEventsIcon;
     if (iconName === "FlashOn") return FlashOnIcon;
     if (iconName === "DirectionsRun") return DirectionsRunIcon;
+    if (iconName === "SportsMotorsports") return SportsMotorsportsIcon;
     return SportsEsportsIcon;
   };
 
@@ -486,6 +510,8 @@ export default function GamePage({ socketRef, socketId, status: socketStatus }) 
 
               {targetSlug === "last-runner" ? (
                 <LastRunnerPage socketRef={socketRef} socketId={socketId} status={socketStatus} />
+              ) : targetSlug === "mini-nitro-race" || targetSlug === "nitro-race" ? (
+                <NitroRacePage socketRef={socketRef} socketId={socketId} status={socketStatus} />
               ) : (
                 <CoinRushPage socketRef={socketRef} socketId={socketId} status={socketStatus} />
               )}

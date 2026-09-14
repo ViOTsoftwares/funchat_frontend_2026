@@ -48,7 +48,9 @@ export default function LastRunnerPage({ socketRef, socketId, status: socketStat
   const [joinCodeInput, setJoinCodeInput] = useState("");
   const [joinModalOpen, setJoinModalOpen] = useState(false);
   const [copiedCode, setCopiedCode] = useState(false);
+  const [queueSize, setQueueSize] = useState(1);
   const trackRef = useRef([]);
+  const initialPlayersRef = useRef([]);
 
   // Player & Opponent State
   const [myRole, setMyRole] = useState("p1"); // "p1" or "p2"
@@ -139,6 +141,7 @@ export default function LastRunnerPage({ socketRef, socketId, status: socketStat
         localPlayerId: socketRef.current?.id || socketId,
         roomId: targetRoomId,
         initialTrack: trackRef.current || [],
+        initialPlayers: initialPlayersRef.current || [],
         onItemCollected: (itemType) => {
           toastMessage(`Collected ${itemType.toUpperCase()}! Press E to throw!`, "info");
         },
@@ -153,9 +156,12 @@ export default function LastRunnerPage({ socketRef, socketId, status: socketStat
     if (!socket) return;
 
     // Queue status
-    socket.on("lastRunner_queueStatus", ({ inQueue, queueSize }) => {
+    socket.on("lastRunner_queueStatus", ({ inQueue, queueSize: qSize }) => {
       if (inQueue) {
         setViewState("QUEUE");
+        if (typeof qSize === "number") {
+          setQueueSize(qSize);
+        }
       }
     });
 
@@ -167,18 +173,27 @@ export default function LastRunnerPage({ socketRef, socketId, status: socketStat
     });
 
     // Match Found (from Random Play or Private Code)
-    socket.on("lastRunner_matchFound", ({ roomId: rId, role, opponent: opp }) => {
+    socket.on("lastRunner_matchFound", ({ roomId: rId, role, opponent: opp, track, players }) => {
       setRoomId(rId);
       setMyRole(role);
       setOpponent(opp);
+      if (track && Array.isArray(track) && track.length > 0) {
+        trackRef.current = track;
+      }
+      if (players && Array.isArray(players) && players.length > 0) {
+        initialPlayersRef.current = players;
+      }
       setViewState("COUNTDOWN");
       setCountdownVal(3);
     });
 
     // Countdown tick
-    socket.on("lastRunner_countdown", ({ count, track }) => {
+    socket.on("lastRunner_countdown", ({ count, track, players }) => {
       if (track && Array.isArray(track) && track.length > 0) {
         trackRef.current = track;
+      }
+      if (players && Array.isArray(players) && players.length > 0) {
+        initialPlayersRef.current = players;
       }
       setCountdownVal(count);
       if (count === 0) {
@@ -259,9 +274,12 @@ export default function LastRunnerPage({ socketRef, socketId, status: socketStat
       socket.off("lastRunner_gameEnded");
       socket.off("lastRunner_rematchVote");
       socket.off("lastRunner_joinError");
+      // Clean up server queues and room if navigating away
+      socket.emit("lastRunner_leaveMatchmaking");
+      socket.emit("lastRunner_leaveGame");
       destroyPhaserGame();
     };
-  }, [socketRef, destroyPhaserGame]);
+  }, [socketRef, socketId, socketStatus, destroyPhaserGame]);
 
   // Mount Phaser Game canvas once when entering match (COUNTDOWN or PLAYING)
   useEffect(() => {
@@ -279,29 +297,50 @@ export default function LastRunnerPage({ socketRef, socketId, status: socketStat
 
   // ── Action: Random Play ──
   const handleRandomPlay = () => {
-    if (!socketRef.current) return;
+    const socket = socketRef?.current;
+    if (!socket) {
+      toastMessage("Connecting to server...", "warning");
+      return;
+    }
+    if (!socket.connected) {
+      socket.connect();
+    }
     setViewState("QUEUE");
-    socketRef.current.emit("lastRunner_joinMatchmaking", { name: myName });
+    setQueueSize(1);
+    socket.emit("lastRunner_joinMatchmaking", { name: myName });
   };
 
   // ── Action: Cancel Queue ──
   const handleCancelQueue = () => {
-    if (!socketRef.current) return;
-    socketRef.current.emit("lastRunner_leaveMatchmaking");
+    const socket = socketRef?.current;
+    if (socket) {
+      socket.emit("lastRunner_leaveMatchmaking");
+    }
     setViewState("LOBBY");
   };
 
   // ── Action: Create Game with Code ──
   const handleCreateGame = () => {
-    if (!socketRef.current) return;
-    socketRef.current.emit("lastRunner_createGame", { name: myName });
+    const socket = socketRef?.current;
+    if (!socket) {
+      toastMessage("Connecting to server...", "warning");
+      return;
+    }
+    if (!socket.connected) {
+      socket.connect();
+    }
+    socket.emit("lastRunner_createGame", { name: myName });
   };
 
   // ── Action: Join Game with Code ──
   const handleJoinGameSubmit = (e) => {
     e.preventDefault();
-    if (!joinCodeInput.trim() || !socketRef.current) return;
-    socketRef.current.emit("lastRunner_joinGame", {
+    const socket = socketRef?.current;
+    if (!joinCodeInput.trim() || !socket) return;
+    if (!socket.connected) {
+      socket.connect();
+    }
+    socket.emit("lastRunner_joinGame", {
       code: joinCodeInput.trim(),
       name: myName,
     });
@@ -579,8 +618,21 @@ export default function LastRunnerPage({ socketRef, socketId, status: socketStat
             Searching for Opponent...
           </Typography>
 
+          <Stack direction="row" spacing={1} justifyContent="center" alignItems="center" sx={{ mb: 2 }}>
+            <Chip
+              label={queueSize >= 2 ? "Pair found! Starting match..." : `Waiting in queue (${queueSize}/2 players)`}
+              size="small"
+              sx={{
+                background: "rgba(239, 68, 68, 0.15)",
+                color: "#f87171",
+                fontWeight: 800,
+                border: "1px solid rgba(239, 68, 68, 0.3)",
+              }}
+            />
+          </Stack>
+
           <Typography variant="body2" sx={{ color: "rgba(255,255,255,0.7)", mb: 4 }}>
-            Looking for an available player to battle 1v1. Get ready to run!
+            Looking for an available player to battle 1v1. As soon as a rival joins, the match starts automatically!
           </Typography>
 
           <Button
