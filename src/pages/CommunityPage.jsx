@@ -1302,7 +1302,7 @@ export default function CommunityPage() {
             <Button
               variant="contained"
               size="large"
-              onClick={openLoginModal}
+              onClick={() => navigate("/login")}
               startIcon={<ShieldIcon />}
               sx={{
                 py: 1.5,
@@ -2539,11 +2539,7 @@ export default function CommunityPage() {
                 fullWidth
                 onClick={() => {
                   setAuthPromptOpen(false);
-                  if (typeof openLoginModal === "function") {
-                    openLoginModal();
-                  } else {
-                    navigate("/login");
-                  }
+                  navigate("/login");
                 }}
               >
                 ✨ Sign In / Join Free

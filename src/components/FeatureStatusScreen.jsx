@@ -18,6 +18,7 @@ import VideocamOutlinedIcon from "@mui/icons-material/VideocamOutlined";
 import GroupsIcon from "@mui/icons-material/Groups";
 import NotificationsActiveIcon from "@mui/icons-material/NotificationsActive";
 import SparklesIcon from "@mui/icons-material/AutoAwesome";
+import SportsEsportsIcon from "@mui/icons-material/SportsEsports";
 
 const FEATURE_META = {
   chat: {
@@ -57,6 +58,19 @@ const FEATURE_META = {
       "Topic-based public & interest group rooms",
       "Live member participant indicators",
       "Media sharing and rich community chats",
+    ],
+  },
+  game: {
+    name: "Arcade Games",
+    shortName: "Mini Games",
+    icon: <SportsEsportsIcon sx={{ fontSize: 36 }} />,
+    color: "#f59e0b",
+    gradient: "linear-gradient(135deg, #f59e0b 0%, #ea580c 100%)",
+    glow: "rgba(245, 158, 11, 0.35)",
+    highlights: [
+      "Real-time multiplayer arcade challenges",
+      "Competitive leaderboards and achievements",
+      "Instant in-browser gaming without downloads",
     ],
   },
 };

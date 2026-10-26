@@ -67,6 +67,7 @@ export default function LandingPage({
   const chatStatus = featureControl.chat ?? "live";
   const videoStatus = featureControl.video ?? "live";
   const communityStatus = featureControl.community ?? "live";
+  const gameStatus = featureControl.game ?? "live";
 
   useEffect(() => {
     const seen = localStorage.getItem("funchat_profile_popup_seen");
@@ -281,7 +282,15 @@ export default function LandingPage({
             variant="contained"
             className="lp-btn-primary"
             startIcon={<SportsEsportsIcon />}
-            onClick={() => navigate("/game")}
+            onClick={() => {
+              if (gameStatus === "coming_soon") {
+                navigate("/coming-soon");
+              } else if (gameStatus === "maintenance") {
+                navigate("/maintenance");
+              } else {
+                navigate("/game");
+              }
+            }}
             sx={{
               background: "linear-gradient(135deg, #ef4444 0%, #f59e0b 100%) !important",
               color: "#fff !important",
@@ -295,22 +304,26 @@ export default function LandingPage({
             }}
           >
             <span>Play Multiplayer Games</span>
-            <Box
-              component="span"
-              sx={{
-                ml: 1,
-                fontSize: "10px",
-                fontWeight: 900,
-                px: 1,
-                py: 0.2,
-                borderRadius: "6px",
-                background: "rgba(0, 0, 0, 0.25)",
-                color: "#fef08a",
-                letterSpacing: "0.5px",
-              }}
-            >
-              LIVE ⚡
-            </Box>
+            {gameStatus !== "live" ? (
+              getStatusBadge(gameStatus)
+            ) : (
+              <Box
+                component="span"
+                sx={{
+                  ml: 1,
+                  fontSize: "10px",
+                  fontWeight: 900,
+                  px: 1,
+                  py: 0.2,
+                  borderRadius: "6px",
+                  background: "rgba(0, 0, 0, 0.25)",
+                  color: "#fef08a",
+                  letterSpacing: "0.5px",
+                }}
+              >
+                LIVE ⚡
+              </Box>
+            )}
           </Button>
         </Stack>
 

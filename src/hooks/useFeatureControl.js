@@ -5,6 +5,7 @@ const DEFAULT_FEATURE_CONTROL = {
   chat: "live",
   video: "live",
   community: "live",
+  game: "live",
 };
 
 export function useFeatureControl(socketRef) {

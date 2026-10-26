@@ -68,7 +68,7 @@ const NAV_LINKS = [
     label: "Games",
     path: "/game",
     Icon: SportsEsportsIcon,
-    featureKey: null,
+    featureKey: "game",
   },
 ];
 
@@ -492,7 +492,7 @@ export default function Header({ status = "Online", featureControl = {} }) {
               ) : (
                 <Button
                   startIcon={<PersonOutlineIcon sx={{ fontSize: { xs: 16, sm: 18 } }} />}
-                  onClick={openLoginModal}
+                  onClick={() => navigate("/login")}
                   sx={{
                     background: "linear-gradient(135deg, #6366f1 0%, #3b82f6 100%)",
                     color: "#fff",
@@ -682,7 +682,7 @@ export default function Header({ status = "Online", featureControl = {} }) {
               startIcon={<PersonOutlineIcon />}
               onClick={() => {
                 setMobileOpen(false);
-                openLoginModal();
+                navigate("/login");
               }}
               sx={{
                 mb: 2.5,
@@ -696,7 +696,7 @@ export default function Header({ status = "Online", featureControl = {} }) {
                 boxShadow: "0 6px 20px rgba(99, 102, 241, 0.35)",
               }}
             >
-              Sign In with Email
+              Sign In
             </Button>
           )}
 

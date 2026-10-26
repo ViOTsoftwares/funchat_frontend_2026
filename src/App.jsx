@@ -198,30 +198,26 @@ export default function App() {
     const socket = socketRef.current;
     if (!socket) return;
 
-    // ── Restore session state after a page refresh ──
+    // ── Restore session state after a page refresh ONLY if on /chat or /video ──
+    const isChatRoute = location.pathname === "/chat" || location.pathname === "/video";
     const storedConversationId = localStorage.getItem("funchat_conversation");
     const storedPartnerId      = localStorage.getItem("funchat_partner_id");
     const storedPartnerName    = localStorage.getItem("funchat_partner_name");
     const storedMode           = localStorage.getItem("funchat_mode");
 
-    if (storedConversationId && !conversationId) {
-      dispatch(setConversationId(storedConversationId));
-    }
-    if (storedPartnerId && !partnerId) {
-      dispatch(setPartnerId(storedPartnerId));
-      dispatch(setIsSearching(false));
-    }
-    if (storedPartnerName && !partnerName) {
-      dispatch(setPartnerName(storedPartnerName));
-    }
-    if (storedMode && storedMode !== mode) {
-      dispatch(setMode(storedMode));
-    }
-    // Navigate to the stored route if we're on the landing page with an active session
-    if (storedPartnerId && storedMode) {
-      const targetPath = `/${storedMode}`;
-      if (location.pathname === "/") {
-        navigate(targetPath, { replace: true });
+    if (isChatRoute) {
+      if (storedConversationId && !conversationId) {
+        dispatch(setConversationId(storedConversationId));
+      }
+      if (storedPartnerId && !partnerId) {
+        dispatch(setPartnerId(storedPartnerId));
+        dispatch(setIsSearching(false));
+      }
+      if (storedPartnerName && !partnerName) {
+        dispatch(setPartnerName(storedPartnerName));
+      }
+      if (storedMode && storedMode !== mode) {
+        dispatch(setMode(storedMode));
       }
     }
 
@@ -702,6 +698,24 @@ export default function App() {
   }, [location.pathname, mode]);
 
   useEffect(() => {
+    if (location.pathname === "/") {
+      localStorage.removeItem("funchat_conversation");
+      localStorage.removeItem("funchat_partner_id");
+      localStorage.removeItem("funchat_partner_name");
+      localStorage.removeItem("funchat_mode");
+      if (partnerId) {
+        dispatch(setPartnerId(""));
+        dispatch(setPartnerName(""));
+        dispatch(clearConversationId());
+        dispatch(resetMessages());
+      }
+      if (isSearching) {
+        dispatch(setIsSearching(false));
+      }
+    }
+  }, [location.pathname, partnerId, isSearching, dispatch]);
+
+  useEffect(() => {
     if (!isMatched) {
       setIsPartnerTyping(false);
       emitTyping(false);
@@ -829,7 +843,13 @@ export default function App() {
               path="/game"
               element={
                 <ProtectedRoute>
-                  <GamePage socketRef={socketRef} socketId={socketId} status={status} />
+                  {featureControl.game === "maintenance" ? (
+                    <Navigate to="/maintenance" replace />
+                  ) : featureControl.game === "coming_soon" ? (
+                    <Navigate to="/coming-soon" replace />
+                  ) : (
+                    <GamePage socketRef={socketRef} socketId={socketId} status={status} />
+                  )}
                 </ProtectedRoute>
               }
             />
@@ -837,7 +857,13 @@ export default function App() {
               path="/game/:gameId"
               element={
                 <ProtectedRoute>
-                  <GamePage socketRef={socketRef} socketId={socketId} status={status} />
+                  {featureControl.game === "maintenance" ? (
+                    <Navigate to="/maintenance" replace />
+                  ) : featureControl.game === "coming_soon" ? (
+                    <Navigate to="/coming-soon" replace />
+                  ) : (
+                    <GamePage socketRef={socketRef} socketId={socketId} status={status} />
+                  )}
                 </ProtectedRoute>
               }
             />
@@ -845,7 +871,13 @@ export default function App() {
               path="/games"
               element={
                 <ProtectedRoute>
-                  <GamePage socketRef={socketRef} socketId={socketId} status={status} />
+                  {featureControl.game === "maintenance" ? (
+                    <Navigate to="/maintenance" replace />
+                  ) : featureControl.game === "coming_soon" ? (
+                    <Navigate to="/coming-soon" replace />
+                  ) : (
+                    <GamePage socketRef={socketRef} socketId={socketId} status={status} />
+                  )}
                 </ProtectedRoute>
               }
             />
@@ -853,7 +885,13 @@ export default function App() {
               path="/games/:gameId"
               element={
                 <ProtectedRoute>
-                  <GamePage socketRef={socketRef} socketId={socketId} status={status} />
+                  {featureControl.game === "maintenance" ? (
+                    <Navigate to="/maintenance" replace />
+                  ) : featureControl.game === "coming_soon" ? (
+                    <Navigate to="/coming-soon" replace />
+                  ) : (
+                    <GamePage socketRef={socketRef} socketId={socketId} status={status} />
+                  )}
                 </ProtectedRoute>
               }
             />
@@ -861,7 +899,13 @@ export default function App() {
               path="/coin-rush"
               element={
                 <ProtectedRoute>
-                  <GamePage socketRef={socketRef} socketId={socketId} status={status} />
+                  {featureControl.game === "maintenance" ? (
+                    <Navigate to="/maintenance" replace />
+                  ) : featureControl.game === "coming_soon" ? (
+                    <Navigate to="/coming-soon" replace />
+                  ) : (
+                    <GamePage socketRef={socketRef} socketId={socketId} status={status} />
+                  )}
                 </ProtectedRoute>
               }
             />
@@ -869,7 +913,13 @@ export default function App() {
               path="/last-runner"
               element={
                 <ProtectedRoute>
-                  <GamePage socketRef={socketRef} socketId={socketId} status={status} />
+                  {featureControl.game === "maintenance" ? (
+                    <Navigate to="/maintenance" replace />
+                  ) : featureControl.game === "coming_soon" ? (
+                    <Navigate to="/coming-soon" replace />
+                  ) : (
+                    <GamePage socketRef={socketRef} socketId={socketId} status={status} />
+                  )}
                 </ProtectedRoute>
               }
             />
@@ -877,7 +927,13 @@ export default function App() {
               path="/mini-nitro-race"
               element={
                 <ProtectedRoute>
-                  <GamePage socketRef={socketRef} socketId={socketId} status={status} />
+                  {featureControl.game === "maintenance" ? (
+                    <Navigate to="/maintenance" replace />
+                  ) : featureControl.game === "coming_soon" ? (
+                    <Navigate to="/coming-soon" replace />
+                  ) : (
+                    <GamePage socketRef={socketRef} socketId={socketId} status={status} />
+                  )}
                 </ProtectedRoute>
               }
             />
@@ -885,7 +941,13 @@ export default function App() {
               path="/nitro-race"
               element={
                 <ProtectedRoute>
-                  <GamePage socketRef={socketRef} socketId={socketId} status={status} />
+                  {featureControl.game === "maintenance" ? (
+                    <Navigate to="/maintenance" replace />
+                  ) : featureControl.game === "coming_soon" ? (
+                    <Navigate to="/coming-soon" replace />
+                  ) : (
+                    <GamePage socketRef={socketRef} socketId={socketId} status={status} />
+                  )}
                 </ProtectedRoute>
               }
             />
