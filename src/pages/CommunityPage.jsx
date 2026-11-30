@@ -26,7 +26,6 @@ import {
 import SearchIcon from "@mui/icons-material/Search";
 import ExpandMoreIcon from "@mui/icons-material/ExpandMore";
 import SendRoundedIcon from "@mui/icons-material/SendRounded";
-import EmojiEmotionsOutlinedIcon from "@mui/icons-material/EmojiEmotionsOutlined";
 import ArrowBackIcon from "@mui/icons-material/ArrowBack";
 import ForumIcon from "@mui/icons-material/Forum";
 import GroupsIcon from "@mui/icons-material/Groups";
@@ -52,7 +51,6 @@ import DownloadRoundedIcon from "@mui/icons-material/DownloadRounded";
 
 import { useSocket } from "../hooks/useSocket.js";
 import { useAuth } from "../context/AuthContext.jsx";
-import { Picker } from "ms-3d-emoji-picker";
 import { ENV } from "../config/env.js";
 import { GetCommunityApi, UploadCommunityImageApi, GetCommunityMediaSettingsApi } from "../Api.js";
 import { toastMessage } from "../lib/toast.message.js";
@@ -135,7 +133,6 @@ export default function CommunityPage() {
   const [loadingGroupMessages, setLoadingGroupMessages] = useState(false);
   const [skipCount, setSkipCount] = useState(0);
   const [typingUsers, setTypingUsers] = useState({});
-  const [emojiOpen, setEmojiOpen] = useState(false);
 
   // Reply & Edit states
   const [replyingTo, setReplyingTo] = useState(null);
@@ -1147,44 +1144,6 @@ export default function CommunityPage() {
     }, 50);
   };
 
-  const insertEmojiAtCursor = (emojiUrl) => {
-    const container = inputRef.current;
-    if (!container) return;
-    container.focus();
-    const img = document.createElement("img");
-    img.src = emojiUrl;
-    img.alt = "emoji";
-    img.className = "inline-emoji";
-    img.setAttribute("data-emoji-url", emojiUrl);
-
-    const selection = window.getSelection();
-    if (!selection || selection.rangeCount === 0) {
-      container.appendChild(img);
-      container.appendChild(document.createTextNode(" "));
-      return;
-    }
-    const range = selection.getRangeAt(0);
-    range.deleteContents();
-    range.insertNode(img);
-    const space = document.createTextNode(" ");
-    range.setStartAfter(img);
-    range.insertNode(space);
-    range.setStartAfter(space);
-    range.collapse(true);
-    selection.removeAllRanges();
-    selection.addRange(range);
-  };
-
-  const handleEmojiSelect = (selectedEmoji) => {
-    const emojiUrl = selectedEmoji?.url;
-    if (!emojiUrl) return;
-    insertEmojiAtCursor(emojiUrl);
-    setEmojiOpen(false);
-    scrollToBottom(true);
-    setTimeout(() => scrollToBottom(true), 60);
-    setTimeout(() => scrollToBottom(true), 150);
-  };
-
   // Compile rendering variables for typing users text
   const typingUsersList = Object.entries(typingUsers).filter(
     ([uid]) => uid !== socketId && uid !== socketRef.current?.id && uid !== localStorage.getItem("funchat_user_id")
@@ -2158,23 +2117,6 @@ export default function CommunityPage() {
 
               <Stack direction="row" spacing={1.5} alignItems="center">
                 <Box className="comp-input-capsule">
-                  <Box sx={{ position: "relative" }} className="comp-emoji-wrapper">
-                    <Tooltip title="Emoji" arrow>
-                      <IconButton
-                        size="small"
-                        className="comp-emoji-btn"
-                        onClick={() => setEmojiOpen((v) => !v)}
-                      >
-                        <EmojiEmotionsOutlinedIcon fontSize="small" />
-                      </IconButton>
-                    </Tooltip>
-                    {emojiOpen && (
-                      <Box className="emoji-picker" sx={{ bottom: "50px", left: "0", zIndex: 1300 }}>
-                        <Picker isOpen handleEmojiSelect={handleEmojiSelect} />
-                      </Box>
-                    )}
-                  </Box>
-
                   <Box
                     className="comp-input"
                     contentEditable={cooldownRemaining === 0}

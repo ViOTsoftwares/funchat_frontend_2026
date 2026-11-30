@@ -15,16 +15,33 @@ import ArrowBackIcon from "@mui/icons-material/ArrowBack";
 import SkipNextIcon from "@mui/icons-material/SkipNext";
 import ReportOutlinedIcon from "@mui/icons-material/ReportOutlined";
 import SendRoundedIcon from "@mui/icons-material/SendRounded";
-import EmojiEmotionsOutlinedIcon from "@mui/icons-material/EmojiEmotionsOutlined";
 import PlayArrowRoundedIcon from "@mui/icons-material/PlayArrowRounded";
 import FiberManualRecordIcon from "@mui/icons-material/FiberManualRecord";
 import AttachFileIcon from "@mui/icons-material/AttachFile";
 import FullscreenIcon from "@mui/icons-material/Fullscreen";
 import FullscreenExitIcon from "@mui/icons-material/FullscreenExit";
-import { Picker } from "ms-3d-emoji-picker";
+import ReplyRoundedIcon from "@mui/icons-material/ReplyRounded";
+import EditRoundedIcon from "@mui/icons-material/EditRounded";
+import CloseIcon from "@mui/icons-material/Close";
+import CheckRoundedIcon from "@mui/icons-material/CheckRounded";
+import DoneAllIcon from "@mui/icons-material/DoneAll";
 import { useAuth } from "../context/AuthContext.jsx";
 import AdBanner from "../components/AdBanner.jsx";
 import AdPopup from "../components/AdPopup.jsx";
+
+function formatMessageTime(ts) {
+  if (!ts) return "";
+  const date = new Date(ts);
+  if (isNaN(date.getTime())) return "";
+  return date.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+}
+
+function isMessageEditable(createdAt) {
+  if (!createdAt) return true;
+  const msgTime = new Date(createdAt).getTime();
+  if (isNaN(msgTime)) return true;
+  return Date.now() - msgTime <= 10 * 60 * 1000;
+}
 
 export default function ChatPage({
   isMatched,
@@ -45,9 +62,12 @@ export default function ChatPage({
   featureControl = {},
   isPartnerTyping,
   onJoin,
-  emojiOpen,
-  onToggleEmoji,
-  onEmojiSelect,
+  replyingTo,
+  editingMessage,
+  onStartReply,
+  onCancelReply,
+  onStartEdit,
+  onCancelEdit,
   inputRef,
   onComposerInput,
   backendUrl,
@@ -63,6 +83,20 @@ export default function ChatPage({
   const [isChatExpanded, setIsChatExpanded] = useState(false);
   const [isMobile, setIsMobile] = useState(window.innerWidth <= 640);
   const [hasClickedInput, setHasClickedInput] = useState(false);
+  const [highlightedMsgId, setHighlightedMsgId] = useState(null);
+  const [activeActionMsgId, setActiveActionMsgId] = useState(null);
+
+  const handleJumpToMessage = (targetId) => {
+    if (!targetId) return;
+    const el = document.getElementById(`chat-msg-${targetId}`);
+    if (el) {
+      el.scrollIntoView({ behavior: "smooth", block: "center" });
+      setHighlightedMsgId(targetId);
+      setTimeout(() => {
+        setHighlightedMsgId((prev) => (prev === targetId ? null : prev));
+      }, 1600);
+    }
+  };
   const [profileName, setProfileName] = useState(
     user?.username || localStorage.getItem("funchat_profile_name") || "Stranger"
   );
@@ -327,9 +361,12 @@ export default function ChatPage({
             {messages.map((m, i) => {
               const isMe = m.from === "me";
               const isSystem = m.from === "system";
+              const msgId = m.id || `idx_${i}`;
+              const canEdit = isMe && Boolean(m.id) && isMessageEditable(m.createdAt);
+              const isHighlighted = Boolean(m.id && highlightedMsgId === m.id);
               return (
                 <Stack
-                  key={i}
+                  key={msgId}
                   direction="row"
                   justifyContent={
                     isSystem ? "center" : isMe ? "flex-end" : "flex-start"
@@ -338,35 +375,141 @@ export default function ChatPage({
                 >
                   {isSystem ? (
                     <Box className="cp-system-msg">
-                      {(m.parts || [{ type: "text", text: m.text || "" }]).map(
-                        (p, idx) => (
-                          <span key={idx}>{p.text}</span>
-                        )
-                      )}
+                      {(Array.isArray(m.parts) && m.parts.length > 0
+                        ? m.parts
+                        : [{ type: "text", text: m.text || "" }]
+                      ).map((p, idx) => (
+                        <span key={idx}>{p.text}</span>
+                      ))}
                     </Box>
                   ) : (
-                    <Box className={isMe ? "cp-bubble cp-bubble-me" : "cp-bubble cp-bubble-them"}>
-                      <Box className="cp-bubble-content">
-                        {(
-                          m.parts ||
-                          (m.emojiUrl
-                            ? [{ type: "emoji", url: m.emojiUrl }]
-                            : [{ type: "text", text: m.text || "" }])
-                        ).map((part, idx) =>
-                          part.type === "emoji" ? (
-                            <Box
-                              key={idx}
-                              component="img"
-                              src={part.url}
-                              alt="emoji"
-                              className="inline-emoji"
-                            />
-                          ) : (
-                            <Box key={idx} component="span" className="message-content">
-                              {part.text}
+                    <Box
+                      className={`comp-msg-wrapper ${activeActionMsgId === msgId ? "active-action" : ""}`}
+                      sx={{
+                        display: "flex",
+                        flexDirection: "column",
+                        alignItems: isMe ? "flex-end" : "flex-start",
+                        maxWidth: "100%",
+                      }}
+                      onMouseEnter={() => !isMobile && setActiveActionMsgId(msgId)}
+                      onMouseLeave={() => !isMobile && setActiveActionMsgId(null)}
+                      onClick={() => {
+                        if (isMobile) {
+                          setActiveActionMsgId((prev) => (prev === msgId ? null : msgId));
+                        }
+                      }}
+                    >
+                      <Box className={`comp-msg-row ${isMe ? "comp-msg-row-me" : "comp-msg-row-them"}`}>
+                      {isMe && isMatched && (
+                        <Box className="comp-msg-actions">
+                          {onStartReply && (
+                            <Tooltip title="Reply" arrow>
+                              <IconButton
+                                size="small"
+                                className="comp-action-btn"
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  onStartReply(m);
+                                }}
+                              >
+                                <ReplyRoundedIcon sx={{ fontSize: 14 }} />
+                              </IconButton>
+                            </Tooltip>
+                          )}
+                          {canEdit && onStartEdit && (
+                            <Tooltip title="Edit (within 10m)" arrow>
+                              <IconButton
+                                size="small"
+                                className="comp-action-btn"
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  onStartEdit(m);
+                                }}
+                              >
+                                <EditRoundedIcon sx={{ fontSize: 13 }} />
+                              </IconButton>
+                            </Tooltip>
+                          )}
+                        </Box>
+                      )}
+
+                      <Box
+                        id={m.id ? `chat-msg-${m.id}` : undefined}
+                        className={`${isMe ? "cp-bubble cp-bubble-me" : "cp-bubble cp-bubble-them"} ${
+                          m.replyTo ? "cp-bubble-has-reply" : ""
+                        } ${isHighlighted ? "comp-highlight-msg" : ""}`}
+                      >
+                        {m.replyTo && m.replyTo.text && (
+                          <Box
+                            className="comp-reply-quote"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              handleJumpToMessage(m.replyTo.id);
+                            }}
+                          >
+                            <Box sx={{ display: "flex", alignItems: "center", gap: 0.6 }}>
+                              <ReplyRoundedIcon sx={{ fontSize: 13, opacity: 0.85, flexShrink: 0 }} />
+                              <Typography className="comp-reply-quote-text">
+                                {m.replyTo.text}
+                              </Typography>
                             </Box>
-                          )
+                          </Box>
                         )}
+
+                        <Box className="cp-bubble-content">
+                          {(Array.isArray(m.parts) && m.parts.length > 0
+                            ? m.parts
+                            : m.emojiUrl
+                              ? [{ type: "emoji", url: m.emojiUrl }]
+                              : [{ type: "text", text: m.text || "" }]
+                          ).map((part, idx) =>
+                            part.type === "emoji" ? (
+                              <Box
+                                key={idx}
+                                component="img"
+                                src={part.url}
+                                alt="emoji"
+                                className="inline-emoji"
+                              />
+                            ) : (
+                              <Box key={idx} component="span" className="message-content">
+                                {part.text}
+                              </Box>
+                            )
+                          )}
+                        </Box>
+
+                        <Box className="comp-bubble-footer">
+                          {m.isEdited && (
+                            <Typography className="comp-edited-tag">
+                              edited
+                            </Typography>
+                          )}
+                          {m.createdAt && (
+                            <Typography className="comp-msg-time">
+                              {formatMessageTime(m.createdAt)}
+                            </Typography>
+                          )}
+                          {isMe && <DoneAllIcon className="comp-msg-tick" />}
+                        </Box>
+                      </Box>
+
+                      {!isMe && isMatched && onStartReply && (
+                        <Box className="comp-msg-actions">
+                          <Tooltip title="Reply" arrow>
+                            <IconButton
+                              size="small"
+                              className="comp-action-btn"
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                onStartReply(m);
+                              }}
+                            >
+                              <ReplyRoundedIcon sx={{ fontSize: 14 }} />
+                            </IconButton>
+                          </Tooltip>
+                        </Box>
+                      )}
                       </Box>
                     </Box>
                   )}
@@ -401,27 +544,53 @@ export default function ChatPage({
                 ))}
               </Box>
             )}
-            <Stack direction="row" spacing={1} alignItems="center">
-              {/* Capsule enclosing emoji + input + attachment */}
-              <Box className="cp-input-capsule">
-                {/* Emoji toggle */}
-                <Box sx={{ position: "relative" }} className="cp-emoji-wrapper">
-                  <Tooltip title="Emoji" arrow>
-                    <IconButton
-                      size="small"
-                      className="cp-emoji-btn"
-                      onClick={onToggleEmoji}
-                    >
-                      <EmojiEmotionsOutlinedIcon fontSize="small" />
-                    </IconButton>
-                  </Tooltip>
-                  {emojiOpen && (
-                    <Box className="emoji-picker">
-                      <Picker isOpen handleEmojiSelect={onEmojiSelect} />
-                    </Box>
-                  )}
+            {/* Reply Preview Bar */}
+            {replyingTo && (
+              <Box className="comp-banner-bar comp-banner-reply" sx={{ mb: 1 }}>
+                <Box className="comp-banner-content">
+                  <Box className="comp-banner-header">
+                    <ReplyRoundedIcon sx={{ fontSize: 16 }} />
+                    <Typography sx={{ fontSize: "11.5px", fontWeight: 700 }}>
+                      Replying
+                    </Typography>
+                  </Box>
+                  <Typography className="comp-banner-text">
+                    {replyingTo.text || "Message"}
+                  </Typography>
                 </Box>
+                <Tooltip title="Cancel Reply (Esc)" arrow>
+                  <IconButton size="small" className="comp-banner-close" onClick={onCancelReply}>
+                    <CloseIcon sx={{ fontSize: 16 }} />
+                  </IconButton>
+                </Tooltip>
+              </Box>
+            )}
 
+            {/* Edit Preview Bar */}
+            {editingMessage && (
+              <Box className="comp-banner-bar comp-banner-edit" sx={{ mb: 1 }}>
+                <Box className="comp-banner-content">
+                  <Box className="comp-banner-header">
+                    <EditRoundedIcon sx={{ fontSize: 16 }} />
+                    <Typography sx={{ fontSize: "11.5px", fontWeight: 700 }}>
+                      Editing Message
+                    </Typography>
+                  </Box>
+                  <Typography className="comp-banner-text">
+                    {editingMessage.text}
+                  </Typography>
+                </Box>
+                <Tooltip title="Cancel Edit (Esc)" arrow>
+                  <IconButton size="small" className="comp-banner-close" onClick={onCancelEdit}>
+                    <CloseIcon sx={{ fontSize: 16 }} />
+                  </IconButton>
+                </Tooltip>
+              </Box>
+            )}
+
+            <Stack direction="row" spacing={1} alignItems="center">
+              {/* Capsule enclosing input + attachment */}
+              <Box className="cp-input-capsule">
                 {/* Input */}
                 <Box
                   className="cp-input"
@@ -429,13 +598,27 @@ export default function ChatPage({
                   role="textbox"
                   aria-label="Message input"
                   data-placeholder={
-                    isMatched
-                      ? "Write a message…"
-                      : "Connect to start chatting…"
+                    !isMatched
+                      ? "Connect to start chatting…"
+                      : editingMessage
+                        ? "Edit your message… (Esc to cancel)"
+                        : replyingTo
+                          ? "Write a reply…"
+                          : "Write a message…"
                   }
                   ref={inputRef}
                   onInput={onComposerInput}
                   onKeyDown={(e) => {
+                    if (e.key === "Escape") {
+                      if (editingMessage && onCancelEdit) {
+                        e.preventDefault();
+                        onCancelEdit();
+                      } else if (replyingTo && onCancelReply) {
+                        e.preventDefault();
+                        onCancelReply();
+                      }
+                      return;
+                    }
                     if (e.key === "Enter" && !e.shiftKey) {
                       e.preventDefault();
                       onSend();
@@ -460,8 +643,8 @@ export default function ChatPage({
                 </IconButton>
               </Box>
 
-              {/* Send */}
-              <Tooltip title="Send (Enter)" arrow>
+              {/* Send / Save Edit */}
+              <Tooltip title={editingMessage ? "Save Edit (Enter)" : "Send (Enter)"} arrow>
                 <span style={{ display: "inline-flex", alignItems: "center" }}>
                   <IconButton
                     id="cp-send-btn"
@@ -470,7 +653,11 @@ export default function ChatPage({
                     onMouseDown={(e) => e.preventDefault()}
                     disabled={!isMatched || isSearching}
                   >
-                    <SendRoundedIcon sx={{ fontSize: 20, ml: "2px" }} />
+                    {editingMessage ? (
+                      <CheckRoundedIcon sx={{ fontSize: 20 }} />
+                    ) : (
+                      <SendRoundedIcon sx={{ fontSize: 20, ml: "2px" }} />
+                    )}
                   </IconButton>
                 </span>
               </Tooltip>

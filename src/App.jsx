@@ -52,6 +52,7 @@ import {
   setMode,
   setPartnerId,
   setPartnerName,
+  updateMessage,
 } from "./store/chatSlice.js";
 import { ToastContainer } from "react-toastify";
 import "react-toastify/dist/ReactToastify.css";
@@ -91,7 +92,8 @@ export default function App() {
     remoteStream,
   } = useWebRTC(socketRef);
 
-  const [emojiOpen, setEmojiOpen] = useState(false);
+  const [replyingTo, setReplyingTo] = useState(null);
+  const [editingMessage, setEditingMessage] = useState(null);
   const [isPartnerTyping, setIsPartnerTyping] = useState(false);
   const location = useLocation();
   const navigate = useNavigate();
@@ -255,9 +257,9 @@ export default function App() {
       }
     };
 
-    const onMessage = ({ text, emojiUrl, parts, from, senderName }) => {
+    const onMessage = ({ id, text, emojiUrl, parts, from, senderName, replyTo, isEdited, createdAt }) => {
       let normalizedParts = parts;
-      if (!Array.isArray(parts)) {
+      if (!Array.isArray(parts) || parts.length === 0) {
         if (emojiUrl) {
           normalizedParts = [{ type: "emoji", url: emojiUrl }];
         } else {
@@ -272,7 +274,18 @@ export default function App() {
           : from === "system"
           ? "partner"   // backend auto-message → show on left
           : "partner";
-      dispatch(addMessage({ from: resolvedFrom, senderName: senderName || "", parts: normalizedParts }));
+      dispatch(
+        addMessage({
+          id: id || `msg_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`,
+          from: resolvedFrom,
+          senderName: senderName || "",
+          text: text || "",
+          parts: normalizedParts,
+          replyTo: replyTo || null,
+          isEdited: Boolean(isEdited),
+          createdAt: createdAt || new Date().toISOString(),
+        })
+      );
       if (from && from !== socket.id && from !== localUserId) {
         setIsPartnerTyping(false);
       }
@@ -280,7 +293,7 @@ export default function App() {
 
     const onHistory = ({ messages: history = [] }) => {
       const localUserId = localStorage.getItem("funchat_user_id");
-      const mapped = history.map((m) => {
+      const mapped = history.map((m, idx) => {
         // Determine if the stored message belongs to the current user
         const rawFrom = m.userId || m.from;
         let resolvedFrom;
@@ -293,16 +306,28 @@ export default function App() {
           resolvedFrom = "partner"; // partner's ID/socket id → left side
         }
         return {
+          id: m.id || `hist_${idx}`,
           from: resolvedFrom,
           senderName: m.senderName || "",
+          text: m.text || "",
           parts:
-            m.parts ||
-            (m.emojiUrl
-              ? [{ type: "emoji", url: m.emojiUrl }]
-              : [{ type: "text", text: m.text || "" }]),
+            Array.isArray(m.parts) && m.parts.length > 0
+              ? m.parts
+              : m.emojiUrl
+                ? [{ type: "emoji", url: m.emojiUrl }]
+                : [{ type: "text", text: m.text || "" }],
+          replyTo: m.replyTo || null,
+          isEdited: Boolean(m.isEdited),
+          editedAt: m.editedAt || null,
+          createdAt: m.createdAt || null,
         };
       });
       dispatch(setMessages(mapped));
+    };
+
+    const onMessageEdited = ({ messageId, text, parts, isEdited, editedAt }) => {
+      if (!messageId) return;
+      dispatch(updateMessage({ messageId, text, parts, isEdited, editedAt }));
     };
 
     const onPartnerLeft = () => {
@@ -310,6 +335,8 @@ export default function App() {
       dispatch(setPartnerName(""));
       dispatch(setIsSearching(false));
       setIsPartnerTyping(false);
+      setReplyingTo(null);
+      setEditingMessage(null);
       cleanupPeer(remoteVideoRef);
       // Partner disconnected — clear persisted session
       localStorage.removeItem("funchat_partner_id");
@@ -324,6 +351,8 @@ export default function App() {
       dispatch(setPartnerName(""));
       dispatch(setIsSearching(false));
       setIsPartnerTyping(false);
+      setReplyingTo(null);
+      setEditingMessage(null);
       dispatch(clearConversationId());
       localStorage.removeItem("funchat_conversation");
       localStorage.removeItem("funchat_partner_name");
@@ -354,6 +383,7 @@ export default function App() {
     socket.on("connect", onConnect);
     socket.on("matched", onMatched);
     socket.on("message", onMessage);
+    socket.on("message_edited", onMessageEdited);
     socket.on("history", onHistory);
     socket.on("partner_left", onPartnerLeft);
     socket.on("conversation_cleared", onConversationCleared);
@@ -369,6 +399,7 @@ export default function App() {
       socket.off("connect", onConnect);
       socket.off("matched", onMatched);
       socket.off("message", onMessage);
+      socket.off("message_edited", onMessageEdited);
       socket.off("history", onHistory);
       socket.off("partner_left", onPartnerLeft);
       socket.off("conversation_cleared", onConversationCleared);
@@ -586,12 +617,76 @@ export default function App() {
 
     const firstEmoji = parts.find((part) => part.type === "emoji")?.url;
     const profileName = localStorage.getItem("funchat_profile_name") || "Stranger";
-    const messagePayload = { parts, text: textContent, senderName: profileName };
+
+    if (editingMessage) {
+      const targetId = editingMessage.id;
+      const editedAt = new Date().toISOString();
+      dispatch(
+        updateMessage({
+          messageId: targetId,
+          text: textContent,
+          parts,
+          isEdited: true,
+          editedAt,
+        })
+      );
+      socketRef.current.emit("edit_message", {
+        messageId: targetId,
+        text: textContent,
+        parts,
+        ...(firstEmoji && textContent.trim() === "" ? { emojiUrl: firstEmoji } : {}),
+      });
+      setEditingMessage(null);
+      emitTyping(false);
+      clearComposer();
+      setTimeout(() => {
+        if (inputRef.current) {
+          inputRef.current.focus();
+        }
+      }, 50);
+      return;
+    }
+
+    const msgId = `msg_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`;
+    const replyPayload = replyingTo
+      ? {
+          id: replyingTo.id || "",
+          senderName: replyingTo.senderName || (replyingTo.from === "me" ? profileName : partnerName || "Partner"),
+          text:
+            replyingTo.text ||
+            (Array.isArray(replyingTo.parts)
+              ? replyingTo.parts
+                  .filter((p) => p.type === "text")
+                  .map((p) => p.text)
+                  .join("")
+              : ""),
+        }
+      : null;
+
+    const messagePayload = {
+      id: msgId,
+      parts,
+      text: textContent,
+      senderName: profileName,
+      replyTo: replyPayload,
+    };
     if (firstEmoji && textContent.trim() === "") {
       messagePayload.emojiUrl = firstEmoji;
     }
-    dispatch(addMessage({ from: "me", parts }));
+    dispatch(
+      addMessage({
+        id: msgId,
+        from: "me",
+        senderName: profileName,
+        text: textContent,
+        parts,
+        replyTo: replyPayload,
+        isEdited: false,
+        createdAt: new Date().toISOString(),
+      })
+    );
     socketRef.current.emit("message", messagePayload);
+    setReplyingTo(null);
     emitTyping(false);
     clearComposer();
 
@@ -612,6 +707,8 @@ export default function App() {
 
     socketRef.current.emit("next");
     emitTyping(false);
+    setReplyingTo(null);
+    setEditingMessage(null);
     dispatch(resetMessages());
     dispatch(setPartnerId(""));
     dispatch(setPartnerName(""));
@@ -630,6 +727,8 @@ export default function App() {
     if (!socketRef.current) return;
     socketRef.current.emit("close_chat");
     emitTyping(false);
+    setReplyingTo(null);
+    setEditingMessage(null);
     if (mode === "video") {
       stopLocalVideo(localVideoRef, remoteVideoRef);
     } else {
@@ -651,39 +750,65 @@ export default function App() {
     socketRef.current.emit("report", { reportedId: partnerId, reason });
   }
 
-  function insertEmojiAtCursor(emojiUrl) {
-    const container = inputRef.current;
-    if (!container) return;
-    container.focus();
-    const img = document.createElement("img");
-    img.src = emojiUrl;
-    img.alt = "emoji";
-    img.className = "inline-emoji";
-    img.setAttribute("data-emoji-url", emojiUrl);
-
-    const selection = window.getSelection();
-    if (!selection || selection.rangeCount === 0) {
-      container.appendChild(img);
-      container.appendChild(document.createTextNode(" "));
-      return;
-    }
-    const range = selection.getRangeAt(0);
-    range.deleteContents();
-    range.insertNode(img);
-    const space = document.createTextNode(" ");
-    range.setStartAfter(img);
-    range.insertNode(space);
-    range.setStartAfter(space);
-    range.collapse(true);
-    selection.removeAllRanges();
-    selection.addRange(range);
+  function handleStartReply(msg) {
+    setEditingMessage(null);
+    const msgText =
+      msg.text ||
+      (Array.isArray(msg.parts)
+        ? msg.parts
+            .filter((p) => p.type === "text")
+            .map((p) => p.text)
+            .join("")
+        : "");
+    const myName = localStorage.getItem("funchat_profile_name") || "You";
+    setReplyingTo({
+      id: msg.id || "",
+      from: msg.from,
+      senderName: msg.from === "me" ? myName : msg.senderName || partnerName || "Partner",
+      text: msgText,
+    });
+    setTimeout(() => {
+      if (inputRef.current) {
+        inputRef.current.focus();
+      }
+    }, 30);
   }
 
-  function handleEmojiSelect(selectedEmoji) {
-    const emojiUrl = selectedEmoji?.url;
-    if (!emojiUrl) return;
-    insertEmojiAtCursor(emojiUrl);
-    setEmojiOpen(false);
+  function handleCancelReply() {
+    setReplyingTo(null);
+  }
+
+  function handleStartEdit(msg) {
+    setReplyingTo(null);
+    const msgText =
+      msg.text ||
+      (Array.isArray(msg.parts)
+        ? msg.parts
+            .filter((p) => p.type === "text")
+            .map((p) => p.text)
+            .join("")
+        : "");
+    setEditingMessage({
+      id: msg.id,
+      text: msgText,
+    });
+    setTimeout(() => {
+      if (inputRef.current) {
+        inputRef.current.textContent = msgText;
+        inputRef.current.focus();
+        const range = document.createRange();
+        const sel = window.getSelection();
+        range.selectNodeContents(inputRef.current);
+        range.collapse(false);
+        sel.removeAllRanges();
+        sel.addRange(range);
+      }
+    }, 30);
+  }
+
+  function handleCancelEdit() {
+    setEditingMessage(null);
+    clearComposer();
   }
 
   const isMatched = Boolean(partnerId);
@@ -763,9 +888,12 @@ export default function App() {
                       onNext={handleNext}
                       onClose={handleCloseChat}
                       onReport={handleReport}
-                      emojiOpen={emojiOpen}
-                      onToggleEmoji={() => setEmojiOpen((v) => !v)}
-                      onEmojiSelect={handleEmojiSelect}
+                      replyingTo={replyingTo}
+                      editingMessage={editingMessage}
+                      onStartReply={handleStartReply}
+                      onCancelReply={handleCancelReply}
+                      onStartEdit={handleStartEdit}
+                      onCancelEdit={handleCancelEdit}
                       inputRef={inputRef}
                       onComposerInput={handleComposerInput}
                       onSend={handleSend}

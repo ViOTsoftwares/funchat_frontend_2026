@@ -2845,29 +2845,47 @@ body.coin-rush-in-game .coin-rush-canvas-container canvas {
   transform: scale(0.99);
 }
 
-.comp-bubble-me .comp-reply-quote {
-  background: rgba(255, 255, 255, 0.18);
-  border-left: 3px solid #ffffff;
-  color: rgba(255, 255, 255, 0.95);
+.comp-bubble-me .comp-reply-quote,
+.cp-bubble-me .comp-reply-quote {
+  background: rgba(255, 255, 255, 0.16);
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  border-left: 3.5px solid #ffffff;
+  color: rgba(255, 255, 255, 0.96);
+  padding: 6px 10px;
+  margin-bottom: 6px;
 }
 
-.comp-bubble-them .comp-reply-quote {
-  background: rgba(99, 102, 241, 0.07);
-  border-left: 3px solid #6366f1;
-  color: #475569;
+.comp-bubble-them .comp-reply-quote,
+.cp-bubble-them .comp-reply-quote {
+  background: rgba(99, 102, 241, 0.08);
+  border: 1px solid rgba(99, 102, 241, 0.14);
+  border-left: 3.5px solid #6366f1;
+  color: #334155;
+  padding: 6px 10px;
+  margin-bottom: 6px;
+}
+
+.cp-bubble-has-reply {
+  border-radius: 16px !important;
+  min-width: 170px;
 }
 
 .comp-reply-quote-sender {
   font-size: 10.5px;
   font-weight: 700;
-  line-height: 1.2;
+  line-height: 1.25;
+  display: flex;
+  align-items: center;
+  gap: 4px;
 }
 
-.comp-bubble-me .comp-reply-quote-sender {
+.comp-bubble-me .comp-reply-quote-sender,
+.cp-bubble-me .comp-reply-quote-sender {
   color: #ffffff;
 }
 
-.comp-bubble-them .comp-reply-quote-sender {
+.comp-bubble-them .comp-reply-quote-sender,
+.cp-bubble-them .comp-reply-quote-sender {
   color: #4f46e5;
 }
 
@@ -2902,28 +2920,64 @@ body.coin-rush-in-game .coin-rush-canvas-container canvas {
   user-select: none;
 }
 
-.comp-bubble-me .comp-msg-time {
-  color: rgba(255, 255, 255, 0.7);
+.comp-bubble-me .comp-msg-time,
+.cp-bubble-me .comp-msg-time {
+  color: rgba(255, 255, 255, 0.78);
 }
 
-.comp-bubble-them .comp-msg-time {
-  color: #94a3b8;
+.comp-bubble-them .comp-msg-time,
+.cp-bubble-them .comp-msg-time {
+  color: #64748b;
 }
 
 .comp-edited-tag {
-  font-size: 8px !important;
+  font-size: 8.5px !important;
   font-style: italic;
   letter-spacing: 0.1px;
   line-height: 1 !important;
   user-select: none;
 }
 
-.comp-bubble-me .comp-edited-tag {
-  color: rgba(255, 255, 255, 0.75);
+.comp-bubble-me .comp-edited-tag,
+.cp-bubble-me .comp-edited-tag {
+  color: rgba(255, 255, 255, 0.8);
 }
 
-.comp-bubble-them .comp-edited-tag {
-  color: #94a3b8;
+.comp-bubble-them .comp-edited-tag,
+.cp-bubble-them .comp-edited-tag {
+  color: #64748b;
+}
+
+@media (max-width: 640px) {
+  .cp-bubble-me .comp-reply-quote {
+    background: rgba(99, 102, 241, 0.08);
+    border: 1px solid rgba(99, 102, 241, 0.16);
+    border-left: 3.5px solid #4f46e5;
+    color: #334155;
+  }
+  .cp-bubble-me .comp-reply-quote-sender {
+    color: #4f46e5;
+  }
+  .cp-bubble-me .comp-msg-time,
+  .cp-bubble-me .comp-edited-tag {
+    color: #64748b;
+  }
+  .cp-bubble-me .comp-msg-tick {
+    color: #4f46e5;
+  }
+  .cp-bubble-them .comp-reply-quote {
+    background: rgba(255, 255, 255, 0.18);
+    border: 1px solid rgba(255, 255, 255, 0.25);
+    border-left: 3.5px solid #ffffff;
+    color: #ffffff;
+  }
+  .cp-bubble-them .comp-reply-quote-sender {
+    color: #ffffff;
+  }
+  .cp-bubble-them .comp-msg-time,
+  .cp-bubble-them .comp-edited-tag {
+    color: rgba(255, 255, 255, 0.82);
+  }
 }
 
 .comp-msg-tick {

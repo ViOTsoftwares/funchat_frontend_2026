@@ -34,6 +34,21 @@ const chatSlice = createSlice({
     addMessage(state, action) {
       state.messages.push(action.payload);
     },
+    updateMessage(state, action) {
+      const { messageId, text, parts, isEdited, editedAt } = action.payload;
+      state.messages = state.messages.map((m) => {
+        if (m.id === messageId || m.tempId === messageId) {
+          return {
+            ...m,
+            text: text !== undefined ? text : m.text,
+            parts: parts !== undefined ? parts : m.parts,
+            isEdited: isEdited !== undefined ? isEdited : true,
+            editedAt: editedAt || new Date().toISOString(),
+          };
+        }
+        return m;
+      });
+    },
     setConversationId(state, action) {
       state.conversationId = action.payload;
     },
@@ -51,6 +66,7 @@ export const {
   resetMessages,
   setMessages,
   addMessage,
+  updateMessage,
   setConversationId,
   clearConversationId
 } = chatSlice.actions;
