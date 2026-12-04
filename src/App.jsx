@@ -203,10 +203,10 @@ export default function App() {
     // ── Restore session state after a page refresh ONLY if on /chat or /video ──
     const isChatRoute = location.pathname === "/chat" || location.pathname === "/video";
     const storedConversationId = localStorage.getItem("funchat_conversation");
-    const storedPartnerId      = localStorage.getItem("funchat_partner_id");
-    const storedPartnerName    = localStorage.getItem("funchat_partner_name");
-    const storedMode           = localStorage.getItem("funchat_mode");
-
+    const storedPartnerId = localStorage.getItem("funchat_partner_id");
+    const storedPartnerName = localStorage.getItem("funchat_partner_name");
+    const storedMode = localStorage.getItem("funchat_mode");
+    console.log("hiii")
     if (isChatRoute) {
       if (storedConversationId && !conversationId) {
         dispatch(setConversationId(storedConversationId));
@@ -272,8 +272,8 @@ export default function App() {
         !from || from === localUserId
           ? "me"
           : from === "system"
-          ? "partner"   // backend auto-message → show on left
-          : "partner";
+            ? "partner"   // backend auto-message → show on left
+            : "partner";
       dispatch(
         addMessage({
           id: id || `msg_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`,
@@ -445,7 +445,7 @@ export default function App() {
       navigate("/");
       return;
     }
-    
+
     // If the feature is not live (coming_soon or maintenance), do not attempt matchmaking
     if (featureControl[resolvedMode] && featureControl[resolvedMode] !== "live") {
       return;
@@ -470,7 +470,7 @@ export default function App() {
       );
     }
     const myName = mySavedName || "Stranger";
-    
+
     const emitJoin = () => {
       if (socketRef.current) {
         socketRef.current.emit("join", { mode: resolvedMode, name: myName }, (ack) => {
@@ -650,17 +650,17 @@ export default function App() {
     const msgId = `msg_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`;
     const replyPayload = replyingTo
       ? {
-          id: replyingTo.id || "",
-          senderName: replyingTo.senderName || (replyingTo.from === "me" ? profileName : partnerName || "Partner"),
-          text:
-            replyingTo.text ||
-            (Array.isArray(replyingTo.parts)
-              ? replyingTo.parts
-                  .filter((p) => p.type === "text")
-                  .map((p) => p.text)
-                  .join("")
-              : ""),
-        }
+        id: replyingTo.id || "",
+        senderName: replyingTo.senderName || (replyingTo.from === "me" ? profileName : partnerName || "Partner"),
+        text:
+          replyingTo.text ||
+          (Array.isArray(replyingTo.parts)
+            ? replyingTo.parts
+              .filter((p) => p.type === "text")
+              .map((p) => p.text)
+              .join("")
+            : ""),
+      }
       : null;
 
     const messagePayload = {
@@ -715,7 +715,7 @@ export default function App() {
     cleanupPeer(remoteVideoRef);
     dispatch(setIsSearching(true));
     dispatch(clearConversationId());
-    
+
     // Explicit user action — clear all persisted session data
     localStorage.removeItem("funchat_conversation");
     localStorage.removeItem("funchat_partner_id");
@@ -756,9 +756,9 @@ export default function App() {
       msg.text ||
       (Array.isArray(msg.parts)
         ? msg.parts
-            .filter((p) => p.type === "text")
-            .map((p) => p.text)
-            .join("")
+          .filter((p) => p.type === "text")
+          .map((p) => p.text)
+          .join("")
         : "");
     const myName = localStorage.getItem("funchat_profile_name") || "You";
     setReplyingTo({
@@ -784,9 +784,9 @@ export default function App() {
       msg.text ||
       (Array.isArray(msg.parts)
         ? msg.parts
-            .filter((p) => p.type === "text")
-            .map((p) => p.text)
-            .join("")
+          .filter((p) => p.type === "text")
+          .map((p) => p.text)
+          .join("")
         : "");
     setEditingMessage({
       id: msg.id,
